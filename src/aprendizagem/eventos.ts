@@ -1,3 +1,4 @@
+import type { MedicaoLatencia } from "../aulaAoVivo/latencia";
 import { LOGIN_ATIVO } from "../config";
 import { textoParaSinalizar, type TermoGlossario } from "../glossario/glossario";
 import { supabase, supabaseConfigurado } from "../supabase/cliente";
@@ -19,6 +20,17 @@ export function registrarEvento(evento: NovoEvento) {
     .insert(evento)
     .then(({ error }) => {
       if (error) console.warn("Evento de aprendizagem não gravado:", error.message);
+    });
+}
+
+// Latência da sinalização na aula ao vivo (hipótese H4), gravada pelo navegador do aluno
+export function registrarLatencia(medicao: MedicaoLatencia) {
+  if (!LOGIN_ATIVO || !supabaseConfigurado) return;
+  void supabase
+    .from("medicoes_latencia")
+    .insert(medicao)
+    .then(({ error }) => {
+      if (error) console.warn("Medição de latência não gravada:", error.message);
     });
 }
 

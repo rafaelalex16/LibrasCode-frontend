@@ -4,7 +4,7 @@ import type { ProgressoModulo } from "../trilha/progresso";
 // Tipos dos eventos de aprendizagem (tabela eventos_aprendizagem) e reconstrução do progresso.
 // Sem acesso ao banco: usado pelo painel, pela demonstração e pela sincronização da Trilha.
 
-export type TipoEvento = "tentativa" | "item_concluido" | "erro_ide" | "consulta_termo";
+export type TipoEvento = "tentativa" | "item_concluido" | "erro_ide" | "execucao_ide" | "consulta_termo";
 
 export interface EventoAprendizagem {
   aluno_id: string;

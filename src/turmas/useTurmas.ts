@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { LOGIN_ATIVO } from "../config";
+import type { Grupo } from "../pesquisa/metricas";
 import { supabase } from "../supabase/cliente";
+import { guardarCopia, lerCopia } from "../supabase/copiaLocal";
 
 export interface TurmaResumo {
   id: string;
   nome: string;
+  grupo: Grupo; // grupo da pesquisa: "controle" usa a IDE sem Libras
+  inicioExperimento: string | null; // antes desta data a turma está no pré-teste (sem Libras)
+}
+
+interface LinhaTurma {
+  id: string;
+  nome: string;
+  grupo: Grupo;
+  inicio_experimento?: string | null;
 }
 
 function lerEscolha(chave: string) {
@@ -23,8 +34,18 @@ export function useTurmas(chaveEscolha: string) {
   const [escolhida, setEscolhida] = useState<string | null>(() => lerEscolha(chaveEscolha));
 
   const carregar = useCallback(async () => {
-    const { data } = await supabase.from("turmas").select("id, nome").order("criado_em");
-    setTurmas(data ?? []);
+    const comData = await supabase.from("turmas").select("id, nome, grupo, inicio_experimento").order("criado_em");
+    // Banco sem a migração do pré-teste ainda: carrega sem a data
+    const { data, error } = comData.error ? await supabase.from("turmas").select("id, nome, grupo").order("criado_em") : comData;
+    if (error) {
+      // Sem internet: a última cópia mantém o grupo da pesquisa certo (controle continua sem Libras)
+      setTurmas(lerCopia<TurmaResumo[]>("turmas") ?? []);
+      setCarregando(false);
+      return;
+    }
+    const lista = ((data ?? []) as LinhaTurma[]).map((t) => ({ id: t.id, nome: t.nome, grupo: t.grupo, inicioExperimento: t.inicio_experimento ?? null }));
+    setTurmas(lista);
+    guardarCopia("turmas", lista);
     setCarregando(false);
   }, []);
 

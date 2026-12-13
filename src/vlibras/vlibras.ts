@@ -125,22 +125,28 @@ export function abrirAvatar(tentativas = 40) {
   else if (tentativas > 0) window.setTimeout(() => abrirAvatar(tentativas - 1), 250);
 }
 
-export function sinalizar(texto: string) {
+// Devolve true quando o avatar começou a sinalizar (a tradução chegou e o player recebeu a glosa),
+// ou false se o avatar ainda está carregando ou a tradução falhou
+export async function sinalizar(texto: string): Promise<boolean> {
   const limpo = texto.trim();
-  if (!limpo) return;
+  if (!limpo) return false;
 
   abrirAvatar();
   const atual = player();
   if (atual?.translateAndPlay) {
     enviadoEm = Date.now();
     viuTocando = false;
-    void atual.translateAndPlay(limpo);
-    return;
+    try {
+      await atual.translateAndPlay(limpo);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   // Avatar ainda carregando: guarda o último texto e envia assim que o player estiver pronto
   textoPendente = limpo;
-  if (esperaCarregamento !== undefined) return;
+  if (esperaCarregamento !== undefined) return false;
   const inicio = Date.now();
   esperaCarregamento = window.setInterval(() => {
     const pronto = player();
@@ -150,8 +156,9 @@ export function sinalizar(texto: string) {
     esperaCarregamento = undefined;
     const pendente = textoPendente;
     textoPendente = null;
-    if (pronto && pendente) sinalizar(pendente);
+    if (pronto && pendente) void sinalizar(pendente);
   }, 500);
+  return false;
 }
 
 // Livre = player carregado, sem sinalização em andamento e sem tradução recém-enviada

@@ -46,7 +46,8 @@ export interface Modulo {
 
 const COMECE_AQUI = "# Escreva seu código abaixo\n";
 
-export const modulos: Modulo[] = [
+// Conteúdo embutido: usado sem internet e enquanto a versão do banco (tabela trilha_modulos) não chega
+export const modulosEmbutidos: Modulo[] = [
   {
     id: "mostrar-na-tela",
     numero: 1,
@@ -357,6 +358,26 @@ export const modulos: Modulo[] = [
     },
   },
 ];
+
+// Lista atual (a do banco, quando carregada). "export let" mantém quem importa sempre com a versão nova.
+export let modulos = modulosEmbutidos;
+let versao = 0;
+const ouvintes = new Set<() => void>();
+
+export function substituirModulos(lista: Modulo[]) {
+  modulos = lista;
+  versao++;
+  ouvintes.forEach((avisar) => avisar());
+}
+
+export function assinarModulos(avisar: () => void) {
+  ouvintes.add(avisar);
+  return () => ouvintes.delete(avisar);
+}
+
+export function versaoModulos() {
+  return versao;
+}
 
 export function buscarModulo(id: string) {
   return modulos.find((modulo) => modulo.id === id);

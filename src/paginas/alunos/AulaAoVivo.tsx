@@ -1,6 +1,7 @@
 import { BookOpen, DotIcon, Hand, History, Pause, Play, Trash2, Volume2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAulaAoVivo, type StatusConexao } from "../../aulaAoVivo/contextoAula";
+import { META_LATENCIA_MS } from "../../aulaAoVivo/latencia";
 import { sinalizarTermo } from "../../aprendizagem/eventos";
 import { buscarTermo } from "../../glossario/glossario";
 import { abrirAvatar, sinalizar, VELOCIDADES } from "../../vlibras/vlibras";
@@ -23,11 +24,14 @@ export function AulaAoVivo() {
     frasesNaFila,
     velocidade,
     sinalizacaoAutomatica,
+    latencia,
+    falasPuladas,
     alternarPausa,
     mudarVelocidade,
     alternarSinalizacaoAutomatica,
     limparHistorico,
   } = useAulaAoVivo();
+  const segundos = (ms: number) => `${(ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`;
 
   const status = professorFalando ? { texto: "Professor falando", cor: "text-green-500" } : STATUS[conexao];
   const ultimaFala = historico[historico.length - 1];
@@ -111,6 +115,19 @@ export function AulaAoVivo() {
         <p className="w-full text-xs text-gray-400">
           A aula continua sendo recebida enquanto você consulta o glossário ou a IDE.
         </p>
+        {falasPuladas > 0 && (
+          <p className="w-full text-xs text-gray-500">
+            {falasPuladas} fala(s) não foram sinalizadas para o avatar não ficar atrasado. Elas estão no histórico abaixo, com o botão
+            "Sinalizar".
+          </p>
+        )}
+        {latencia.ultimaMs !== null && (
+          <p className={`w-full text-xs font-semibold ${latencia.ultimaMs < META_LATENCIA_MS ? "text-green-600" : "text-orange-600"}`}>
+            Atraso da fala até o avatar: {segundos(latencia.ultimaMs)}
+            {latencia.mediaMs !== null && ` · média ${segundos(latencia.mediaMs)} em ${latencia.medicoes} fala(s)`} · meta: menos de{" "}
+            {segundos(META_LATENCIA_MS)}
+          </p>
+        )}
       </div>
 
       {/* Transcrição em tempo real */}
@@ -124,7 +141,12 @@ export function AulaAoVivo() {
           {textoParcial ? (
             <p className="text-sm text-slate-500 italic leading-relaxed">{textoParcial}</p>
           ) : ultimaFala ? (
-            <p className="text-sm text-slate-700 leading-relaxed">{ultimaFala.texto}</p>
+            <>
+              <p className="text-sm text-slate-700 leading-relaxed">{ultimaFala.texto}</p>
+              {ultimaFala.textoSov && (
+                <p className="mt-1 text-sm font-semibold text-blue-700">Libras (SOV): {ultimaFala.textoSov}</p>
+              )}
+            </>
           ) : (
             <p className="text-sm text-slate-400">Aguardando o professor iniciar...</p>
           )}
@@ -158,9 +180,10 @@ export function AulaAoVivo() {
                 <div className="text-start">
                   <span className="text-[10px] font-bold text-gray-400">{mensagem.horario}</span>
                   <p className="text-sm text-slate-700">{mensagem.texto}</p>
+                  {mensagem.textoSov && <p className="text-xs font-semibold text-blue-700">Libras (SOV): {mensagem.textoSov}</p>}
                 </div>
                 <button
-                  onClick={() => sinalizar(mensagem.texto)}
+                  onClick={() => void sinalizar(mensagem.textoSov ?? mensagem.texto)}
                   title="Sinalizar esta fala novamente"
                   className="shrink-0 flex items-center gap-1 rounded-md bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-200"
                 >

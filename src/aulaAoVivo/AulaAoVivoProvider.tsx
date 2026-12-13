@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LOGIN_ATIVO, URL_WEBSOCKET } from "../config";
+import { registrarLatencia } from "../aprendizagem/eventos";
 import { supabase } from "../supabase/cliente";
+import { enfileirar, medirLatencia, proximaDaFila, resumirLatencias, type FalaNaFila, type MetricasServidor } from "./latencia";
 import { useGlossario } from "../glossario/carregarGlossario";
 import { detectarTermos } from "../glossario/detectarTermos";
 import {
@@ -38,6 +40,7 @@ function carregarHistoricoLocal(): MensagemAula[] {
 interface FalaDoBanco {
   id: number;
   texto: string;
+  texto_sov: string | null;
   termos: string[];
   criado_em: string;
 }
@@ -46,26 +49,41 @@ function falaParaMensagem(fala: FalaDoBanco): MensagemAula {
   return {
     id: `banco-${fala.id}`,
     texto: fala.texto,
+    textoSov: fala.texto_sov,
     horario: new Date(fala.criado_em).toLocaleTimeString("pt-BR"),
     termos: fala.termos,
   };
 }
 
-// Mensagens do professor: { tipo: "parcial" | "final", texto, aula_id }. Texto puro é tratado como fala final.
-function lerMensagem(dado: string): { tipo: string; texto: string; aulaId: string | null } {
+interface MensagemRecebida {
+  tipo: "parcial" | "final";
+  texto: string;
+  textoSov: string | null;
+  aulaId: string | null;
+  origem: FalaNaFila["origem"];
+  capturadoEm: number | null;
+  metricas: MetricasServidor | null;
+}
+
+// Mensagens do servidor: { tipo: "parcial" | "final", texto, texto_sov, aula_id, origem, capturado_em, metricas }.
+// Texto puro é tratado como fala final; outros avisos do servidor (ex.: "capacidades") são ignorados.
+function lerMensagem(dado: string): MensagemRecebida | null {
+  let mensagem;
   try {
-    const mensagem = JSON.parse(dado);
-    if (mensagem && typeof mensagem.texto === "string") {
-      return {
-        tipo: mensagem.tipo === "parcial" ? "parcial" : "final",
-        texto: mensagem.texto.trim(),
-        aulaId: typeof mensagem.aula_id === "string" ? mensagem.aula_id : null,
-      };
-    }
+    mensagem = JSON.parse(dado);
   } catch {
-    // não é JSON
+    return { tipo: "final", texto: dado.trim(), textoSov: null, aulaId: null, origem: null, capturadoEm: null, metricas: null };
   }
-  return { tipo: "final", texto: dado.trim(), aulaId: null };
+  if (!mensagem || typeof mensagem.texto !== "string" || (mensagem.tipo !== "parcial" && mensagem.tipo !== "final")) return null;
+  return {
+    tipo: mensagem.tipo,
+    texto: mensagem.texto.trim(),
+    textoSov: typeof mensagem.texto_sov === "string" && mensagem.texto_sov.trim() ? mensagem.texto_sov.trim() : null,
+    aulaId: typeof mensagem.aula_id === "string" ? mensagem.aula_id : null,
+    origem: ["whisper", "navegador", "anotacao"].includes(mensagem.origem) ? mensagem.origem : null,
+    capturadoEm: typeof mensagem.capturado_em === "number" ? mensagem.capturado_em : null,
+    metricas: mensagem.metricas && typeof mensagem.metricas === "object" ? mensagem.metricas : null,
+  };
 }
 
 // Mantém a conexão da aula ao vivo da turma enquanto o aluno navega pelo portal,
@@ -79,7 +97,9 @@ export function AulaAoVivoProvider({ turmaId, children }: { turmaId: string | nu
   const [pausado, setPausado] = useState(false);
   const [velocidade, setVelocidade] = useState(1);
   const [sinalizacaoAutomatica, setSinalizacaoAutomatica] = useState(true);
-  const [fila, setFila] = useState<string[]>([]);
+  const [fila, setFila] = useState<FalaNaFila[]>([]);
+  const [latencias, setLatencias] = useState<number[]>([]);
+  const [falasPuladas, setFalasPuladas] = useState(0);
 
   const glossario = useGlossario();
   const sinalizacaoAutomaticaRef = useRef(sinalizacaoAutomatica);
@@ -112,7 +132,7 @@ export function AulaAoVivoProvider({ turmaId, children }: { turmaId: string | nu
 
       const { data: falas } = await supabase
         .from("falas")
-        .select("id, texto, termos, criado_em")
+        .select("id, texto, texto_sov, termos, criado_em")
         .eq("aula_id", aula.id)
         .order("criado_em")
         .limit(LIMITE_HISTORICO);
@@ -137,8 +157,11 @@ export function AulaAoVivoProvider({ turmaId, children }: { turmaId: string | nu
     let reconexao: number | undefined;
 
     const receber = (dado: string) => {
-      const { tipo, texto, aulaId } = lerMensagem(dado);
-      setUltimaFala(Date.now());
+      const chegada = Date.now();
+      const recebida = lerMensagem(dado);
+      if (!recebida) return;
+      const { tipo, texto, textoSov, aulaId } = recebida;
+      setUltimaFala(chegada);
 
       if (tipo === "parcial") {
         setTextoParcial(texto);
@@ -149,9 +172,10 @@ export function AulaAoVivoProvider({ turmaId, children }: { turmaId: string | nu
 
       contadorMensagens.current += 1;
       const mensagem: MensagemAula = {
-        id: `${Date.now()}-${contadorMensagens.current}`,
+        id: `${chegada}-${contadorMensagens.current}`,
         texto,
-        horario: new Date().toLocaleTimeString("pt-BR"),
+        textoSov,
+        horario: new Date(chegada).toLocaleTimeString("pt-BR"),
         termos: detectarTermos(texto).map((t) => t.termo),
       };
 
@@ -159,7 +183,22 @@ export function AulaAoVivoProvider({ turmaId, children }: { turmaId: string | nu
       const aulaNova = aulaId !== null && aulaId !== aulaAtual.current;
       if (aulaId) aulaAtual.current = aulaId;
       setHistorico((anterior) => (aulaNova ? [mensagem] : [...anterior, mensagem].slice(-LIMITE_HISTORICO)));
-      if (sinalizacaoAutomaticaRef.current) setFila((anterior) => [...anterior, texto]);
+      // O avatar sinaliza a versão SOV do Gemini; sem ela, a frase original
+      if (sinalizacaoAutomaticaRef.current) {
+        const naFila: FalaNaFila = {
+          texto: textoSov ?? texto,
+          chegada,
+          capturadoEm: recebida.capturadoEm,
+          aulaId,
+          origem: recebida.origem,
+          metricas: recebida.metricas,
+        };
+        setFila((anterior) => {
+          const { fila: nova, puladas } = enfileirar(anterior, naFila);
+          if (puladas) setFalasPuladas((total) => total + puladas);
+          return nova;
+        });
+      }
     };
 
     const conectar = () => {
@@ -214,8 +253,17 @@ export function AulaAoVivoProvider({ turmaId, children }: { turmaId: string | nu
     if (pausado || fila.length === 0) return;
     const envio = window.setInterval(() => {
       if (!avatarLivre()) return;
-      sinalizar(fila[0]);
-      setFila((anterior) => anterior.slice(1));
+      const { fala, puladas } = proximaDaFila(fila, Date.now());
+      if (puladas) setFalasPuladas((total) => total + puladas);
+      setFila((anterior) => anterior.slice(puladas + 1));
+      if (!fala) return;
+      // Quando o avatar começa, mede o atraso desde a fala do professor (H4)
+      void sinalizar(fala.texto).then((comecou) => {
+        const medicao = comecou ? medirLatencia(fala, Date.now()) : null;
+        if (!medicao) return;
+        setLatencias((anteriores) => [...anteriores, medicao.total_ms].slice(-50));
+        registrarLatencia(medicao);
+      });
     }, 400);
     return () => window.clearInterval(envio);
   }, [pausado, fila]);
@@ -267,6 +315,12 @@ export function AulaAoVivoProvider({ turmaId, children }: { turmaId: string | nu
     frasesNaFila: fila.length,
     velocidade,
     sinalizacaoAutomatica,
+    falasPuladas,
+    latencia: {
+      ultimaMs: latencias.at(-1) ?? null,
+      mediaMs: resumirLatencias(latencias).media,
+      medicoes: latencias.length,
+    },
     alternarPausa,
     mudarVelocidade,
     alternarSinalizacaoAutomatica,

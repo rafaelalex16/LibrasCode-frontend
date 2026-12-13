@@ -6,7 +6,7 @@ import { useAuth } from "../auth/contextoAuth";
 import { supabase, supabaseConfigurado } from "../supabase/cliente";
 import { portalDoPapel, traduzirErro, VERSAO_TERMOS, type Papel } from "../supabase/tipos";
 
-type Modo = "entrar" | "cadastrar";
+type Modo = "entrar" | "cadastrar" | "recuperar";
 
 const campo = "w-full border border-gray-300 rounded-md px-3 py-2 outline-none focus:border-blue-500";
 
@@ -25,6 +25,7 @@ export function Entrar() {
   const [responsavel, setResponsavel] = useState("");
   const [responsavelAutorizou, setResponsavelAutorizou] = useState(false);
   const [aceitouPrivacidade, setAceitouPrivacidade] = useState(false);
+  const [codigoConvite, setCodigoConvite] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
@@ -50,6 +51,15 @@ export function Entrar() {
       }
     }
 
+    // Esqueci minha senha: o Supabase envia um link que abre a página /nova-senha
+    if (modo === "recuperar") {
+      setEnviando(true);
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/nova-senha` });
+      setEnviando(false);
+      if (error) return setErro(traduzirErro(error.message));
+      return setAviso("Se existir uma conta com este e-mail, enviamos um link para criar uma nova senha. Confira também o spam.");
+    }
+
     setEnviando(true);
     const { data, error } =
       modo === "entrar"
@@ -64,6 +74,7 @@ export function Entrar() {
                 papel,
                 menor_de_idade: menorDeIdade,
                 responsavel_nome: menorDeIdade ? responsavel.trim() : null,
+                codigo_convite: papel === "professor" ? codigoConvite.trim() : null,
                 consentimento_lgpd: true,
                 versao_termos: VERSAO_TERMOS,
               },
@@ -128,6 +139,16 @@ export function Entrar() {
                   </label>
                 ))}
               </fieldset>
+
+              {papel === "professor" && (
+                <label className="text-sm font-semibold text-gray-700">
+                  Código de convite de professor
+                  <input value={codigoConvite} onChange={(e) => setCodigoConvite(e.target.value)} className={campo} maxLength={60} />
+                  <span className="text-xs font-normal text-gray-500">
+                    Peça à coordenação do projeto. Evita que alunos criem conta de professor.
+                  </span>
+                </label>
+              )}
             </>
           )}
 
@@ -135,6 +156,7 @@ export function Entrar() {
             E-mail
             <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={campo} autoComplete="email" />
           </label>
+          {modo !== "recuperar" && (
           <label className="text-sm font-semibold text-gray-700">
             Senha
             <input
@@ -147,6 +169,29 @@ export function Entrar() {
               autoComplete={modo === "entrar" ? "current-password" : "new-password"}
             />
           </label>
+          )}
+
+          {modo === "entrar" && (
+            <button
+              type="button"
+              onClick={() => {
+                setModo("recuperar");
+                setErro("");
+                setAviso("");
+              }}
+              className="self-end text-xs font-semibold text-blue-600 hover:underline"
+            >
+              Esqueci minha senha
+            </button>
+          )}
+          {modo === "recuperar" && (
+            <p className="text-xs text-gray-500">
+              Informe o e-mail da sua conta. Você vai receber um link para criar uma nova senha.{" "}
+              <button type="button" onClick={() => setModo("entrar")} className="font-semibold text-blue-600 hover:underline">
+                Voltar
+              </button>
+            </p>
+          )}
 
           {modo === "cadastrar" && (
             <div className="flex flex-col gap-2 rounded-lg bg-slate-50 border p-3">
@@ -200,7 +245,7 @@ export function Entrar() {
             className="flex items-center justify-center gap-2 rounded-md bg-blue-600 py-2 font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
           >
             {enviando && <Loader2 size={16} className="animate-spin" />}
-            {modo === "entrar" ? "Entrar" : "Criar conta"}
+            {modo === "entrar" ? "Entrar" : modo === "cadastrar" ? "Criar conta" : "Enviar link"}
           </button>
         </form>
       </div>

@@ -7,3 +7,16 @@ body {
     height: 100%;
     overflow: hidden;
 }
+
+/* Grupo controle da pesquisa: sem o avatar do VLibras */
+.sem-libras #vlibras-access-wrapper,
+.sem-libras #vlibras-app-root {
+    display: none !important;
+}
+
+/* Em telas pequenas, o avatar some enquanto o menu está aberto (senão cobre o botão Sair) */
+.menu-aberto #vlibras-access-wrapper,
+.menu-aberto #vlibras-app-root {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}

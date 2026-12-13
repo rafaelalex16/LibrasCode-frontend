@@ -2,6 +2,7 @@ import { Download, Save, Trash2, UserRound } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/contextoAuth";
+import { ParticipacaoPesquisa } from "../pesquisa/ParticipacaoPesquisa";
 import { supabase } from "../supabase/cliente";
 import { traduzirErro } from "../supabase/tipos";
 
@@ -26,10 +27,11 @@ export function MinhaConta() {
   };
 
   const baixarDados = async () => {
-    const [turmasProfessor, matriculas, eventos] = await Promise.all([
+    const [turmasProfessor, matriculas, eventos, respostasSus] = await Promise.all([
       supabase.from("turmas").select("nome, codigo, criado_em").eq("professor_id", perfil.id),
       supabase.from("matriculas").select("criado_em, turmas(nome)").eq("aluno_id", perfil.id),
       supabase.from("eventos_aprendizagem").select("tipo, modulo, item, termo, erro_tipo, aprovado, criado_em").eq("aluno_id", perfil.id),
+      supabase.from("respostas_sus").select("respostas, pontuacao, criado_em").eq("usuario_id", perfil.id),
     ]);
     const dados = {
       exportado_em: new Date().toISOString(),
@@ -38,6 +40,7 @@ export function MinhaConta() {
       turmas_que_ensina: turmasProfessor.data ?? [],
       matriculas: matriculas.data ?? [],
       eventos_de_aprendizagem: eventos.data ?? [],
+      respostas_sus: respostasSus.data ?? [],
     };
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" }));
@@ -102,6 +105,8 @@ export function MinhaConta() {
         </dl>
         {mensagem && <p className="text-sm font-semibold text-green-600">{mensagem}</p>}
       </div>
+
+      <ParticipacaoPesquisa />
 
       <div className="bg-white border rounded-lg p-4 flex flex-col gap-2">
         <h2 className="font-bold text-sm">Meus dados</h2>

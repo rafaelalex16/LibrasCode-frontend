@@ -8,8 +8,9 @@ const SECOES: [string, string[]][] = [
     "Nome, e-mail e senha (a senha é guardada de forma criptografada pelo Supabase).",
     "Se você é aluno ou professor e, para menores de 18 anos, o nome do responsável.",
     "As turmas que você participa.",
-    "O texto transcrito da fala do professor durante a aula ao vivo. O áudio não é gravado nem guardado.",
+    "O texto transcrito da fala do professor durante a aula ao vivo. O áudio não é gravado nem guardado. Se o professor escolher a transcrição do navegador, o áudio da fala dele é processado pela empresa do navegador (Google ou Microsoft).",
     "Para alunos: o andamento na Trilha (itens concluídos e número de tentativas), os tipos de erro de programação e os termos consultados em Libras. O código escrito não é enviado.",
+    "Se você aceitar participar da pesquisa de validação: as respostas do questionário de usabilidade (Escala SUS). Nos resultados da pesquisa os dados aparecem sem nome nem e-mail.",
   ]],
   ["Para que usamos", [
     "Permitir o acesso à plataforma e às turmas.",
@@ -27,6 +28,7 @@ const SECOES: [string, string[]][] = [
   ]],
   ["Seus direitos", [
     "Em \"Minha conta\" você pode ver e baixar seus dados, corrigir seu nome e excluir sua conta.",
+    "A participação na pesquisa é voluntária, separada do uso da plataforma, e pode ser retirada em \"Minha conta\" a qualquer momento.",
     "Ao excluir a conta, seus dados são apagados do banco de dados. Se você é professor, as suas turmas e o histórico delas também são apagados.",
   ]],
   ["Onde os dados ficam", [

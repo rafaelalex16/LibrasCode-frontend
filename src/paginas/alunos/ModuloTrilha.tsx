@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { registrarEvento, sinalizarTermo } from "../../aprendizagem/eventos";
 import { buscarTermo } from "../../glossario/glossario";
-import { buscarModulo, modulos, type Modulo } from "../../trilha/conteudo";
+import { buscarModulo, type Modulo } from "../../trilha/conteudo";
+import { useModulos } from "../../trilha/carregarTrilha";
 import { ExercicioTrilha } from "../../trilha/ExercicioTrilha";
 import {
   marcarPasso,
@@ -144,6 +145,7 @@ function abaConcluida(aba: Aba, modulo: Modulo, progresso?: ProgressoModulo) {
 
 export function ModuloTrilha() {
   const { modulo: moduloId = "" } = useParams();
+  const modulos = useModulos();
   const modulo = buscarModulo(moduloId);
   const todoProgresso = useProgresso();
   const progresso = todoProgresso[moduloId];
@@ -153,8 +155,9 @@ export function ModuloTrilha() {
   if (!modulo || !moduloLiberado(modulo, todoProgresso)) return <Navigate to="/aluno/trilha" replace />;
 
   const Icone = modulo.icone;
-  const anterior = modulos[modulo.numero - 2];
-  const proximo = modulos[modulo.numero];
+  const posicao = modulos.indexOf(modulo);
+  const anterior = modulos[posicao - 1];
+  const proximo = modulos[posicao + 1];
   const concluido = moduloConcluido(modulo, progresso);
   const abas: { id: Aba; nome: string }[] = [
     { id: "tutorial", nome: "Tutorial" },

@@ -46,6 +46,9 @@ export function PaginaInicial() {
             </button>
             {/* Botão professor */}
           </div>
+          <button onClick={() => navigate("/glossario-aberto")} className="mt-6 text-sm font-semibold text-blue-600 hover:underline">
+            Glossário aberto de programação em Libras
+          </button>
         </div>
       </div>
 

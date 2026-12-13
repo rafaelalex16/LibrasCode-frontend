@@ -1,8 +1,9 @@
-import { GraduationCap, LogOut, Monitor, UserRound, Users } from "lucide-react";
+import { ClipboardCheck, FlaskConical, GraduationCap, LogOut, Monitor, UserRound, Users } from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/contextoAuth";
 import { LOGIN_ATIVO } from "../../config";
 import { LimiteDeErro } from "../../componentes/LimiteDeErro";
+import { MenuLateral } from "../../componentes/MenuLateral";
 
 export function PortalProfessor() {
   const { pathname } = useLocation();
@@ -16,7 +17,7 @@ export function PortalProfessor() {
 
   return (
     <div className="bg-slate-100 flex h-screen overflow-hidden">
-      <aside className="w-64 h-screen bg-white border border-l border-gray-200 flex flex-col justify-between">
+      <MenuLateral>
         {/* Menu de Navegação Estudante */}
         <div className="p-3 space-y-4 flex-col items-start ">
           {/* Cabeçalho */}
@@ -66,6 +67,26 @@ export function PortalProfessor() {
           </Link>
 
           <Link
+            to="/professor/pesquisa"
+            className="w-full bg-blue-100 text-sm text-blue-600 flex items-center 
+            gap-3 px-3 py-2 rounded-md font-bold hover:bg-blue-200 transition"
+          >
+            <FlaskConical className="text-blue-600" size={20} />
+            Pesquisa
+          </Link>
+
+          {LOGIN_ATIVO && (
+            <Link
+              to="/professor/avaliacao"
+              className="w-full bg-blue-100 text-sm text-blue-600 flex items-center 
+              gap-3 px-3 py-2 rounded-md font-bold hover:bg-blue-200 transition"
+            >
+              <ClipboardCheck className="text-blue-600" size={20} />
+              Avaliar o LibrasCode
+            </Link>
+          )}
+
+          <Link
             to="/professor/conta"
             className="w-full bg-blue-100 text-sm text-blue-600 flex items-center 
             gap-3 px-3 py-2 rounded-md font-bold hover:bg-blue-200 transition"
@@ -89,19 +110,16 @@ export function PortalProfessor() {
             Sair
           </button>
         </div>
-      </aside>
-      {/* Conteúdo Principal */}
-      <main className=" flex-1 bg-slate-50 p-6 overflow-y-auto ">
+      </MenuLateral>
+      {/* Conteúdo Principal (em telas pequenas, o espaço do botão de menu fica livre no topo) */}
+      <main className="flex-1 min-w-0 bg-slate-50 p-3 pt-14 sm:p-6 sm:pt-14 lg:pt-6 overflow-y-auto">
         <LimiteDeErro key={pathname}>
           <Outlet />
         </LimiteDeErro>
       </main>
 
-      <aside className=" px-5 border border-gray-200 bg-white  flex flex-col w-96 justify-between">
-        <div></div>
-
-       
-      </aside>
+      {/* Em telas grandes, coluna reservada para a janela flutuante do VLibras não cobrir o Modo Aula */}
+      <aside className="hidden xl:flex w-96 shrink-0 border border-gray-200 bg-white" aria-hidden="true" />
     </div>
   );
 }

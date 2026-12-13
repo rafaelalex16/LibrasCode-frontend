@@ -51,6 +51,12 @@ function documentacao(termo: TermoGlossario) {
 }
 
 let registrado = false;
+let ativas = true;
+
+// Liga ou desliga as sugestões e explicações em Libras (grupo controle da pesquisa)
+export function definirSugestoesLibras(ligadas: boolean) {
+  ativas = ligadas;
+}
 
 export function registrarSugestoesLibras(monaco: Monaco) {
   if (registrado) return;
@@ -58,6 +64,7 @@ export function registrarSugestoesLibras(monaco: Monaco) {
 
   monaco.languages.registerCompletionItemProvider("python", {
     provideCompletionItems(modelo: editor.ITextModel, posicao: Position) {
+      if (!ativas) return { suggestions: [] };
       const palavra = modelo.getWordUntilPosition(posicao);
       const intervalo = new monaco.Range(posicao.lineNumber, palavra.startColumn, posicao.lineNumber, palavra.endColumn);
 
@@ -85,6 +92,7 @@ export function registrarSugestoesLibras(monaco: Monaco) {
 
   monaco.languages.registerHoverProvider("python", {
     provideHover(modelo: editor.ITextModel, posicao: Position) {
+      if (!ativas) return null;
       const palavra = modelo.getWordAtPosition(posicao);
       const termo = palavra && buscarTermoDeCodigo(palavra.word);
       if (!palavra || !termo) return null;

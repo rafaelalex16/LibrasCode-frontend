@@ -23,15 +23,23 @@ import { Dicionario } from "./paginas/alunos/Dicionario";
 import { Entrar } from "./paginas/Entrar";
 import { MinhaConta } from "./paginas/MinhaConta";
 import { Privacidade } from "./paginas/Privacidade";
+import { AvaliacaoSus } from "./paginas/AvaliacaoSus";
+import { Pesquisa } from "./paginas/professor/Pesquisa";
+import { NovaSenha } from "./paginas/NovaSenha";
+import { GlossarioAberto } from "./paginas/GlossarioAberto";
+import { AvisoSemInternet } from "./componentes/AvisoSemInternet";
 
 function App() {
   return (
     <AuthProvider>
+      <AvisoSemInternet />
       <BrowserRouter>
         <Routes>
           <Route path="/home" element={<PaginaInicial />} />
           <Route path="/entrar" element={LOGIN_ATIVO ? <Entrar /> : <Navigate to="/home" replace />} />
           <Route path="/privacidade" element={<Privacidade />} />
+          <Route path="/glossario-aberto" element={<GlossarioAberto />} />
+          {LOGIN_ATIVO && <Route path="/nova-senha" element={<NovaSenha />} />}
 
           {/* Portal do aluno: precisa estar logado como aluno */}
           <Route path="/aluno" element={<RotaProtegida papel="aluno"><PortalAluno /></RotaProtegida>}>
@@ -44,6 +52,7 @@ function App() {
             <Route path="trilha/:modulo" element={<ModuloTrilha />} />
             <Route path="glossario" element={<Dicionario />} />
             {LOGIN_ATIVO && <Route path="conta" element={<MinhaConta />} />}
+            {LOGIN_ATIVO && <Route path="avaliacao" element={<AvaliacaoSus />} />}
           </Route>
 
           <Route path="*" element={<Navigate to="/home" replace />} />
@@ -55,6 +64,8 @@ function App() {
             <Route path="aovivo" element={<GravarAulaProfessor />} />
             {LOGIN_ATIVO && <Route path="turmas" element={<Turmas />} />}
             <Route path="progresso" element={<ProgressoTurma />} />
+            <Route path="pesquisa" element={<Pesquisa />} />
+            {LOGIN_ATIVO && <Route path="avaliacao" element={<AvaliacaoSus />} />}
             {LOGIN_ATIVO && <Route path="conta" element={<MinhaConta />} />}
           </Route>
         </Routes>

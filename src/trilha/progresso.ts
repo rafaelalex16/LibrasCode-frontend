@@ -4,7 +4,9 @@ import { buscarModulo, modulos, type Modulo } from "./conteudo";
 // Progresso da Trilha guardado neste navegador.
 // Quando o login for ligado, pode ir para o banco e para o "Progresso da Turma" do professor.
 
-const CHAVE = "librascode:trilha";
+const CHAVE_BASE = "librascode:trilha";
+// Com login, cada aluno tem a sua chave: num computador compartilhado um não vê o progresso do outro
+let chave = CHAVE_BASE;
 
 export interface ProgressoExercicio {
   concluido: boolean;
@@ -25,7 +27,7 @@ const ouvintes = new Set<() => void>();
 export function lerProgresso(): Progresso {
   if (atual) return atual;
   try {
-    const dados = JSON.parse(localStorage.getItem(CHAVE) ?? "{}");
+    const dados = JSON.parse(localStorage.getItem(chave) ?? "{}");
     atual = dados && typeof dados === "object" && !Array.isArray(dados) ? dados : {};
   } catch {
     atual = {};
@@ -36,7 +38,7 @@ export function lerProgresso(): Progresso {
 function salvar(novo: Progresso) {
   atual = novo;
   try {
-    localStorage.setItem(CHAVE, JSON.stringify(novo));
+    localStorage.setItem(chave, JSON.stringify(novo));
   } catch {
     // sem armazenamento: o progresso vale só nesta sessão
   }
@@ -50,6 +52,15 @@ function progressoDoModulo(moduloId: string): ProgressoModulo {
     exercicios: salvo?.exercicios && typeof salvo.exercicios === "object" ? salvo.exercicios : {},
     pergunta: salvo?.pergunta === true,
   };
+}
+
+// Troca o dono do progresso guardado neste navegador (null = sem login, chave compartilhada)
+export function definirDonoDoProgresso(usuarioId: string | null) {
+  const nova = usuarioId ? `${CHAVE_BASE}:${usuarioId}` : CHAVE_BASE;
+  if (nova === chave) return;
+  chave = nova;
+  atual = null;
+  ouvintes.forEach((avisar) => avisar());
 }
 
 // As funções abaixo devolvem true quando algo novo aconteceu (quem chama registra o evento no banco)

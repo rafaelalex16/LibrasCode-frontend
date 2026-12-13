@@ -6,6 +6,7 @@ export type StatusConexao = "semTurma" | "conectando" | "conectado" | "desconect
 export interface MensagemAula {
   id: string;
   texto: string;
+  textoSov?: string | null; // frase reescrita em ordem SOV pelo Gemini (o que o avatar sinaliza)
   horario: string;
   termos: string[]; // termos do glossário citados nesta fala
 }
@@ -25,6 +26,10 @@ export interface ContextoAula {
   frasesNaFila: number;
   velocidade: number;
   sinalizacaoAutomatica: boolean;
+  // Falas que o avatar pulou para não acumular atraso (continuam no histórico)
+  falasPuladas: number;
+  // Atraso da fala do professor até o avatar começar a sinalizar (meta: menos de 4 segundos)
+  latencia: { ultimaMs: number | null; mediaMs: number | null; medicoes: number };
   alternarPausa: () => void;
   mudarVelocidade: (velocidade: number) => void;
   alternarSinalizacaoAutomatica: () => void;

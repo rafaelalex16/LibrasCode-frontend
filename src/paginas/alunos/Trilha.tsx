@@ -1,6 +1,6 @@
 import { Check, Lock, Trophy } from "lucide-react";
 import { Link } from "react-router-dom";
-import { modulos } from "../../trilha/conteudo";
+import { useModulos } from "../../trilha/carregarTrilha";
 import { itensFeitos, moduloLiberado, useProgresso } from "../../trilha/progresso";
 
 type Estado = "concluido" | "atual" | "bloqueado";
@@ -14,6 +14,7 @@ const CIRCULO: Record<Estado, string> = {
 
 export function Trilha() {
   const progresso = useProgresso();
+  const modulos = useModulos();
 
   const etapas = modulos.map((modulo) => {
     const { feitos, total } = itensFeitos(modulo, progresso[modulo.id]);

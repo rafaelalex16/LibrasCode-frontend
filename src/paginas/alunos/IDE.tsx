@@ -2,11 +2,14 @@ import { Editor, type Monaco, type OnMount } from "@monaco-editor/react";
 import { AlertTriangle, FileText, Hand, Keyboard, Loader2, Play, Square, Terminal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { registrarEvento, sinalizarTermo } from "../../aprendizagem/eventos";
+import { useSemLibras } from "../../pesquisa/modoPesquisa";
+import { useAuth } from "../../auth/contextoAuth";
+import { LOGIN_ATIVO } from "../../config";
 import { buscarTermo, type TermoGlossario } from "../../glossario/glossario";
 import { explicarErro, textoDoErroParaSinalizar, type ErroExplicado } from "../../ide/errosPython";
 import { executarPython, type ResultadoExecucao } from "../../ide/executarPython";
 import { resumirCodigo } from "../../ide/resumoCodigo";
-import { buscarTermoDeCodigo, registrarSugestoesLibras } from "../../ide/sugestoesLibras";
+import { buscarTermoDeCodigo, definirSugestoesLibras, registrarSugestoesLibras } from "../../ide/sugestoesLibras";
 import { sinalizar } from "../../vlibras/vlibras";
 
 type Aba = "terminal" | "erro" | "resumo" | "entradas";
@@ -23,9 +26,14 @@ for numero in range(1, 4):
     print("Contando:", numero)
 `;
 
-function carregarCodigo() {
+// Com login, cada aluno tem o próprio código guardado (computadores compartilhados)
+function chaveDoCodigo(usuarioId: string | undefined) {
+  return usuarioId ? `${CHAVE_CODIGO}:${usuarioId}` : CHAVE_CODIGO;
+}
+
+function carregarCodigo(chave: string) {
   try {
-    return localStorage.getItem(CHAVE_CODIGO) ?? CODIGO_EXEMPLO;
+    return localStorage.getItem(chave) ?? CODIGO_EXEMPLO;
   } catch {
     return CODIGO_EXEMPLO;
   }
@@ -46,7 +54,9 @@ function erroTempoEsgotado(): ErroExplicado {
 }
 
 export function IDE() {
-  const [codigo, setCodigo] = useState(carregarCodigo);
+  const { perfil } = useAuth();
+  const chaveCodigo = chaveDoCodigo(LOGIN_ATIVO ? perfil?.id : undefined);
+  const [codigo, setCodigo] = useState(() => carregarCodigo(chaveCodigo));
   const [entradas, setEntradas] = useState("Ana");
   const [saida, setSaida] = useState("");
   const [estado, setEstado] = useState<Estado>("parado");
@@ -54,6 +64,8 @@ export function IDE() {
   const [aba, setAba] = useState<Aba>("terminal");
   const [termoAtual, setTermoAtual] = useState<TermoGlossario | null>(null);
   const [sinalizacaoAutomatica, setSinalizacaoAutomatica] = useState(false);
+  // Grupo controle da pesquisa: mesma IDE, sem os recursos de Libras
+  const semLibras = useSemLibras();
 
   const editorRef = useRef<EditorMonaco | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
@@ -63,6 +75,11 @@ export function IDE() {
   const atualizacaoSaida = useRef<number | undefined>(undefined);
 
   const resumos = useMemo(() => resumirCodigo(codigo), [codigo]);
+
+  // Grupo controle: o editor não mostra explicações em Libras (vale mesmo se já foram registradas antes)
+  useEffect(() => {
+    definirSugestoesLibras(!semLibras);
+  }, [semLibras]);
 
   // Interrompe a execução ao sair da tela
   useEffect(() => () => execucaoRef.current?.parar(), []);
@@ -80,6 +97,7 @@ export function IDE() {
   const aoMontarEditor: OnMount = (editor, monaco) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
+    if (semLibras) return;
     registrarSugestoesLibras(monaco);
 
     editor.onDidChangeCursorPosition((evento) => {
@@ -121,10 +139,12 @@ export function IDE() {
   };
 
   const mostrarErro = (explicado: ErroExplicado) => {
+    registrarEvento({ tipo: "erro_ide", erro_tipo: explicado.tipo });
+    // Grupo controle: só a mensagem original do Python, no terminal
+    if (semLibras) return;
     setErro(explicado);
     setAba("erro");
     marcarErro(explicado);
-    registrarEvento({ tipo: "erro_ide", erro_tipo: explicado.tipo });
     if (sinalizacaoAutomatica) sinalizar(textoDoErroParaSinalizar(explicado));
   };
 
@@ -184,6 +204,8 @@ export function IDE() {
       mostrarErro(explicado);
     } else {
       setSaida((anterior) => `${anterior}\n[Programa finalizado]`);
+      // Execução sem erro: fecha o tempo de correção (H1)
+      registrarEvento({ tipo: "execucao_ide" });
     }
   };
 
@@ -191,18 +213,19 @@ export function IDE() {
     setCodigo(valor);
     limparMarcadores();
     try {
-      localStorage.setItem(CHAVE_CODIGO, valor);
+      localStorage.setItem(chaveCodigo, valor);
     } catch {
       // sem armazenamento: o código fica só nesta sessão
     }
   };
 
-  const abas: { id: Aba; nome: string; icone: typeof Terminal }[] = [
+  const todasAbas: { id: Aba; nome: string; icone: typeof Terminal }[] = [
     { id: "terminal", nome: "Terminal", icone: Terminal },
     { id: "erro", nome: "Erro em Libras", icone: AlertTriangle },
     { id: "resumo", nome: "Resumo do código", icone: FileText },
     { id: "entradas", nome: "Entradas (input)", icone: Keyboard },
   ];
+  const abas = semLibras ? todasAbas.filter((a) => a.id === "terminal" || a.id === "entradas") : todasAbas;
 
   return (
     <div className="h-[calc(100vh-3rem)] flex flex-col gap-3 overflow-hidden bg-slate-100">
@@ -211,15 +234,17 @@ export function IDE() {
         <h1 className="font-semibold">LibrasCode IDE</h1>
 
         <div className="flex items-center gap-4">
-          <label className="flex items-center gap-2 text-sm font-semibold text-gray-600 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={sinalizacaoAutomatica}
-              onChange={() => setSinalizacaoAutomatica(!sinalizacaoAutomatica)}
-              className="accent-blue-600"
-            />
-            Sinalizar automaticamente
-          </label>
+          {!semLibras && (
+            <label className="flex items-center gap-2 text-sm font-semibold text-gray-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={sinalizacaoAutomatica}
+                onChange={() => setSinalizacaoAutomatica(!sinalizacaoAutomatica)}
+                className="accent-blue-600"
+              />
+              Sinalizar automaticamente
+            </label>
+          )}
 
           {estado === "parado" ? (
             <button
@@ -242,6 +267,7 @@ export function IDE() {
       </header>
 
       {/* Sinal em Libras do termo em que o cursor está */}
+      {!semLibras && (
       <div className="flex items-center justify-between gap-3 px-4 py-2 bg-white rounded-lg border border-gray-100 min-h-[52px]">
         {termoAtual ? (
           <>
@@ -265,6 +291,7 @@ export function IDE() {
           </span>
         )}
       </div>
+      )}
 
       {/* Editor */}
       <div className="flex-1 min-h-[220px] pt-3 bg-white rounded-lg">

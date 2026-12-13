@@ -11,6 +11,8 @@ export interface Perfil {
   consentimento_em: string;
   versao_termos: string;
   criado_em: string;
+  consentimento_pesquisa_em: string | null; // aceite de participar da pesquisa de validação
+  responsavel_autorizou_pesquisa: boolean;
 }
 
 export interface Turma {
@@ -36,7 +38,10 @@ const ERROS_AUTH: [RegExp, string][] = [
   [/password should be at least/i, "A senha precisa ter pelo menos 6 caracteres."],
   [/unable to validate email|invalid email/i, "E-mail inválido."],
   [/rate limit|too many/i, "Muitas tentativas. Espere alguns minutos e tente de novo."],
-  [/database error saving new user/i, "Não foi possível criar o perfil. Confira se aceitou a política de privacidade e preencheu o responsável."],
+  [/código de convite/i, "Código de convite de professor inválido. Peça o código à coordenação do projeto."],
+  [/database error saving new user/i, "Não foi possível criar a conta. Confira se aceitou a política de privacidade, preencheu o responsável e, se for professor, o código de convite."],
+  [/new password should be different|same.*password/i, "A nova senha precisa ser diferente da anterior."],
+  [/auth session missing|expired|invalid.*(token|link)/i, "O link expirou ou já foi usado. Peça um novo em \"Esqueci minha senha\"."],
   [/failed to fetch|network/i, "Sem conexão com o servidor. Verifique a internet."],
 ];
 

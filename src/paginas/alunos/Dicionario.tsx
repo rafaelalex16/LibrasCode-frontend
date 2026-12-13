@@ -1,5 +1,6 @@
 import { BookOpen, Hand, Search, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { normalizar } from "../../glossario/detectarTermos";
 import { useGlossario } from "../../glossario/carregarGlossario";
 import { sinalizarTermo } from "../../aprendizagem/eventos";
@@ -36,7 +37,10 @@ export function Dicionario() {
 
       <p className="px-4 pt-3 text-xs text-gray-500 text-start">
         Explicações na estrutura SOV da Libras. {validados} de {glossario.length} termos validados pela
-        comissão técnica (intérpretes Prolibras + especialistas em T.I.).
+        comissão técnica (intérpretes Prolibras + especialistas em T.I.).{" "}
+        <Link to="/glossario-aberto" className="font-semibold text-blue-600 underline">
+          Glossário aberto para baixar
+        </Link>
       </p>
 
       {/* Pesquisa */}
